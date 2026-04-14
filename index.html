@@ -1,0 +1,703 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dashboard Consumo de Agua — Paseo del Parque</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0f1117;
+    --bg2: #171b26;
+    --bg3: #1e2330;
+    --bg4: #252a3a;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.13);
+    --text: #e8eaf0;
+    --text2: #8b90a0;
+    --text3: #555c70;
+    --blue: #4a9eff;
+    --blue-dim: rgba(74,158,255,0.12);
+    --green: #2dd4a0;
+    --green-dim: rgba(45,212,160,0.12);
+    --amber: #f5a623;
+    --amber-dim: rgba(245,166,35,0.12);
+    --red: #ff5e6c;
+    --red-dim: rgba(255,94,108,0.12);
+    --purple: #a78bfa;
+    --purple-dim: rgba(167,139,250,0.12);
+    --teal: #22d3ee;
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: 'DM Sans', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+  }
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg2); }
+  ::-webkit-scrollbar-thumb { background: var(--bg4); border-radius: 3px; }
+
+  /* ── HEADER ── */
+  .header {
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .header-left { display: flex; align-items: center; gap: 14px; }
+  .logo {
+    width: 36px; height: 36px;
+    background: linear-gradient(135deg, var(--blue), var(--teal));
+    border-radius: 9px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  .header-title { font-size: 15px; font-weight: 600; color: var(--text); }
+  .header-sub { font-size: 12px; color: var(--text2); margin-top: 1px; }
+  .header-badge {
+    font-size: 11px; font-weight: 500;
+    padding: 3px 10px; border-radius: 20px;
+    background: var(--blue-dim); color: var(--blue);
+    border: 1px solid rgba(74,158,255,0.2);
+    font-family: 'DM Mono', monospace;
+  }
+
+  /* ── LAYOUT ── */
+  .main { padding: 1.5rem 2rem; max-width: 1400px; margin: 0 auto; }
+  .section { margin-bottom: 2rem; }
+  .section-header {
+    display: flex; align-items: center; gap: 10px;
+    margin-bottom: 1rem;
+  }
+  .section-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    background: var(--blue); flex-shrink: 0;
+  }
+  .section-dot.green { background: var(--green); }
+  .section-dot.amber { background: var(--amber); }
+  .section-dot.red { background: var(--red); }
+  .section-dot.purple { background: var(--purple); }
+  .section-title {
+    font-size: 12px; font-weight: 500;
+    text-transform: uppercase; letter-spacing: .08em;
+    color: var(--text2);
+  }
+  .section-divider {
+    flex: 1; height: 1px;
+    background: var(--border);
+  }
+
+  /* ── GLOBAL FILTERS ── */
+  .global-filters {
+    display: flex; align-items: center; gap: 10px;
+    flex-wrap: wrap; margin-bottom: 1.5rem;
+    padding: 1rem 1.25rem;
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .filter-label { font-size: 12px; color: var(--text2); }
+  select {
+    background: var(--bg3);
+    color: var(--text);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: 'DM Sans', sans-serif;
+    outline: none;
+    cursor: pointer;
+    transition: border-color .2s;
+  }
+  select:hover { border-color: rgba(74,158,255,0.4); }
+  select:focus { border-color: var(--blue); }
+  input[type=number] {
+    background: var(--bg3);
+    color: var(--text);
+    border: 1px solid var(--border2);
+    border-radius: var(--radius-sm);
+    padding: 6px 10px;
+    font-size: 13px;
+    font-family: 'DM Mono', monospace;
+    outline: none;
+    width: 80px;
+    transition: border-color .2s;
+  }
+  input[type=number]:hover { border-color: rgba(74,158,255,0.4); }
+  input[type=number]:focus { border-color: var(--blue); }
+
+  /* ── METRIC CARDS ── */
+  .cards-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+    gap: 12px;
+    margin-bottom: 1.5rem;
+  }
+  .metric-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.1rem 1.25rem;
+    transition: border-color .2s, transform .2s;
+    position: relative; overflow: hidden;
+  }
+  .metric-card::before {
+    content: '';
+    position: absolute; top: 0; left: 0; right: 0; height: 2px;
+  }
+  .metric-card.blue::before { background: var(--blue); }
+  .metric-card.green::before { background: var(--green); }
+  .metric-card.amber::before { background: var(--amber); }
+  .metric-card.red::before { background: var(--red); }
+  .metric-card.purple::before { background: var(--purple); }
+  .metric-card:hover { border-color: var(--border2); transform: translateY(-1px); }
+  .metric-label { font-size: 11px; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .06em; }
+  .metric-val { font-size: 24px; font-weight: 600; line-height: 1.1; }
+  .metric-val.blue { color: var(--blue); }
+  .metric-val.green { color: var(--green); }
+  .metric-val.amber { color: var(--amber); }
+  .metric-val.red { color: var(--red); }
+  .metric-val.purple { color: var(--purple); }
+  .metric-sub { font-size: 11px; color: var(--text3); margin-top: 4px; font-family: 'DM Mono', monospace; }
+
+  /* ── PANELS ── */
+  .panel {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.25rem;
+  }
+  .panel-title {
+    font-size: 13px; font-weight: 500; color: var(--text);
+    margin-bottom: 1rem;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .panel-title span { color: var(--text2); font-weight: 400; font-size: 12px; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 1.25rem; }
+  .three-col { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.25rem; }
+
+  /* ── CHART ── */
+  .chart-wrap { position: relative; width: 100%; }
+
+  /* ── TABLE ── */
+  .table-wrap { overflow-x: auto; border-radius: var(--radius-sm); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th {
+    text-align: left; padding: 8px 12px;
+    font-size: 11px; font-weight: 500; color: var(--text2);
+    text-transform: uppercase; letter-spacing: .06em;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+    position: sticky; top: 0;
+  }
+  td { padding: 8px 12px; border-bottom: 1px solid var(--border); color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: var(--bg3); }
+  .mono { font-family: 'DM Mono', monospace; font-size: 12px; }
+  .td-depto { font-weight: 500; font-family: 'DM Mono', monospace; font-size: 13px; }
+  .td-torre { font-size: 12px; color: var(--text2); }
+
+  /* ── BADGES ── */
+  .badge {
+    display: inline-block; font-size: 10px; font-weight: 500;
+    padding: 2px 8px; border-radius: 20px; letter-spacing: .04em;
+  }
+  .badge-low { background: var(--red-dim); color: var(--red); border: 1px solid rgba(255,94,108,.2); }
+  .badge-high { background: var(--amber-dim); color: var(--amber); border: 1px solid rgba(245,166,35,.2); }
+  .badge-normal { background: var(--green-dim); color: var(--green); border: 1px solid rgba(45,212,160,.2); }
+
+  /* ── TREND ARROWS ── */
+  .up { color: var(--red); }
+  .dn { color: var(--green); }
+  .flat { color: var(--text3); }
+
+  /* ── LEGEND ── */
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 10px; }
+  .leg-item { display: flex; align-items: center; gap: 5px; font-size: 12px; color: var(--text2); }
+  .leg-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+
+  /* ── ALERT BOXES ── */
+  .alert-box {
+    border-radius: var(--radius-sm);
+    padding: 1rem 1.1rem;
+    margin-bottom: .75rem;
+    border: 1px solid;
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .alert-low { background: var(--red-dim); border-color: rgba(255,94,108,.25); color: var(--text); }
+  .alert-high { background: var(--amber-dim); border-color: rgba(245,166,35,.25); color: var(--text); }
+  .alert-title { font-weight: 600; margin-bottom: 6px; font-size: 13px; }
+  .alert-low .alert-title { color: var(--red); }
+  .alert-high .alert-title { color: var(--amber); }
+  .alert-body { color: var(--text2); }
+  .alert-body b { color: var(--text); }
+
+  /* ── SCROLLABLE TABLE ── */
+  .table-scroll { max-height: 280px; overflow-y: auto; border-radius: var(--radius-sm); border: 1px solid var(--border); }
+
+  /* ── FILTER ROW ── */
+  .filter-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 1rem; }
+  .filter-row label { font-size: 12px; color: var(--text2); }
+  .count-badge {
+    font-size: 11px; font-family: 'DM Mono', monospace;
+    color: var(--blue); background: var(--blue-dim);
+    border: 1px solid rgba(74,158,255,.2);
+    padding: 3px 9px; border-radius: 20px;
+  }
+
+  /* ── DIVIDER ── */
+  .divider { height: 1px; background: var(--border); margin: 1.5rem 0; }
+
+  /* ── RANK TABLE ── */
+  .rank-num { font-family: 'DM Mono', monospace; font-size: 12px; color: var(--text3); width: 28px; }
+
+  @media (max-width: 900px) {
+    .two-col, .three-col { grid-template-columns: 1fr; }
+    .main { padding: 1rem; }
+    .header { padding: 1rem; }
+  }
+</style>
+</head>
+<body>
+
+<header class="header">
+  <div class="header-left">
+    <div class="logo">💧</div>
+    <div>
+      <div class="header-title">Paseo del Parque — Consumo de Agua</div>
+      <div class="header-sub">Historial dic 2025 – mar 2026 · 198 departamentos</div>
+    </div>
+  </div>
+  <div class="header-badge">Dashboard v1.0</div>
+</header>
+
+<main class="main">
+
+  <!-- FILTROS GLOBALES -->
+  <div class="global-filters">
+    <span class="filter-label">Filtrar vista global:</span>
+    <select id="filtroTorre">
+      <option value="todas">Todas las torres</option>
+      <option value="A">Torre A</option>
+      <option value="B">Torre B</option>
+      <option value="C">Torre C</option>
+    </select>
+    <select id="filtroMes">
+      <option value="todas">Total acumulado</option>
+      <option value="cons_ene">Enero 2026</option>
+      <option value="cons_feb">Febrero 2026</option>
+      <option value="cons_mar">Marzo 2026</option>
+    </select>
+  </div>
+
+  <!-- TARJETAS RESUMEN -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot blue"></div>
+      <div class="section-title">Resumen general</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="cards-grid">
+      <div class="metric-card blue">
+        <div class="metric-label">Total consumido</div>
+        <div class="metric-val blue" id="tc-total">—</div>
+        <div class="metric-sub" id="tc-sub">m³ acumulado</div>
+      </div>
+      <div class="metric-card green">
+        <div class="metric-label">Promedio por depto.</div>
+        <div class="metric-val green" id="tc-prom">—</div>
+        <div class="metric-sub">m³ por unidad</div>
+      </div>
+      <div class="metric-card amber">
+        <div class="metric-label">Consumo mayor</div>
+        <div class="metric-val amber" id="tc-max">—</div>
+        <div class="metric-sub" id="tc-max-d">depto.</div>
+      </div>
+      <div class="metric-card red">
+        <div class="metric-label">Consumo menor</div>
+        <div class="metric-val red" id="tc-min">—</div>
+        <div class="metric-sub" id="tc-min-d">depto.</div>
+      </div>
+      <div class="metric-card purple">
+        <div class="metric-label">Deptos. analizados</div>
+        <div class="metric-val purple" id="tc-n">—</div>
+        <div class="metric-sub">unidades</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HISTORIAL POR DEPARTAMENTO -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot blue"></div>
+      <div class="section-title">Historial por departamento</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="filter-row">
+          <label>Departamento:</label>
+          <select id="selDepto" style="min-width:100px"></select>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Mes</th><th>Lectura (m³)</th><th>Consumo (m³)</th><th>Var.</th></tr>
+            </thead>
+            <tbody id="tbodyHistorial"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Consumo mensual <span id="deptoChartTitle"></span></div>
+        <div class="legend">
+          <div class="leg-item"><div class="leg-dot" style="background:#4a9eff"></div>Consumo m³</div>
+          <div class="leg-item"><div class="leg-dot" style="background:#ff5e6c;height:3px;margin-top:2px;width:14px;border-radius:1px"></div>Tendencia</div>
+        </div>
+        <div class="chart-wrap" style="height:220px">
+          <canvas id="chartDepto" role="img" aria-label="Gráfico de barras consumo mensual por departamento"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- FILTRO POR RANGO -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot green"></div>
+      <div class="section-title">Filtro por rango de consumo</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="panel">
+      <div class="filter-row">
+        <label>Consumo mín (m³):</label>
+        <input type="number" id="rangoMin" value="0" min="0" max="300" step="1">
+        <label>Consumo máx (m³):</label>
+        <input type="number" id="rangoMax" value="200" min="0" max="300" step="1">
+        <label>Período:</label>
+        <select id="rangoMes">
+          <option value="total">Total acumulado</option>
+          <option value="cons_ene">Enero 2026</option>
+          <option value="cons_feb">Febrero 2026</option>
+          <option value="cons_mar">Marzo 2026</option>
+        </select>
+        <span class="count-badge" id="rangoConteo">0 deptos.</span>
+      </div>
+      <div class="two-col">
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Depto.</th><th>Torre</th><th>Consumo (m³)</th><th>Nivel</th></tr></thead>
+            <tbody id="tbodyRango"></tbody>
+          </table>
+        </div>
+        <div class="chart-wrap" style="height:300px">
+          <canvas id="chartRango" role="img" aria-label="Gráfico horizontal de departamentos por rango de consumo"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TORRES Y PISOS -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot amber"></div>
+      <div class="section-title">Distribución por torre y piso</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="three-col">
+      <div class="panel" style="grid-column: span 1">
+        <div class="panel-title">Distribución por torre</div>
+        <div class="filter-row">
+          <label>Período:</label>
+          <select id="torMes">
+            <option value="total">Total acumulado</option>
+            <option value="cons_ene">Enero 2026</option>
+            <option value="cons_feb">Febrero 2026</option>
+            <option value="cons_mar">Marzo 2026</option>
+          </select>
+        </div>
+        <div class="legend" id="torLegend"></div>
+        <div class="chart-wrap" style="height:220px">
+          <canvas id="chartTorta" role="img" aria-label="Gráfico de torta distribución por torre"></canvas>
+        </div>
+      </div>
+      <div class="panel" style="grid-column: span 2">
+        <div class="panel-title">Promedio de consumo por piso</div>
+        <div class="filter-row">
+          <label>Torre:</label>
+          <select id="pisoTorre">
+            <option value="A">Torre A</option>
+            <option value="B">Torre B</option>
+            <option value="C">Torre C</option>
+          </select>
+        </div>
+        <div class="chart-wrap" style="height:240px">
+          <canvas id="chartPiso" role="img" aria-label="Promedio de consumo por piso de la torre seleccionada"></canvas>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- RANKINGS -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot red"></div>
+      <div class="section-title">Ranking — top 10 consumo acumulado</div>
+      <div class="section-divider"></div>
+    </div>
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title" style="color:#ff5e6c">Mayor consumo</div>
+        <table>
+          <thead><tr><th>#</th><th>Depto.</th><th>Torre</th><th>Total m³</th></tr></thead>
+          <tbody id="topHigh"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <div class="panel-title" style="color:#2dd4a0">Menor consumo</div>
+        <table>
+          <thead><tr><th>#</th><th>Depto.</th><th>Torre</th><th>Total m³</th></tr></thead>
+          <tbody id="topLow"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- ANÁLISIS -->
+  <div class="section">
+    <div class="section-header">
+      <div class="section-dot purple"></div>
+      <div class="section-title">Análisis de consumo atípico</div>
+      <div class="section-divider"></div>
+    </div>
+    <div id="analisisLow"></div>
+    <div id="analisisHigh"></div>
+  </div>
+
+</main>
+
+<script>
+const DATA = [{"depto":"A101","torre":"A","piso":"1","lec_dic":678.825,"lec_ene":680.699,"lec_feb":685.341,"lec_mar":696.843,"cons_ene":1.874,"cons_feb":4.642,"cons_mar":11.502,"total":18.018},{"depto":"A102","torre":"A","piso":"1","lec_dic":2614.546,"lec_ene":2639.964,"lec_feb":2658.993,"lec_mar":2676.384,"cons_ene":25.418,"cons_feb":19.029,"cons_mar":17.391,"total":61.838},{"depto":"A103","torre":"A","piso":"1","lec_dic":1352.024,"lec_ene":1372.728,"lec_feb":1389.216,"lec_mar":1403.031,"cons_ene":20.704,"cons_feb":16.488,"cons_mar":13.815,"total":51.007},{"depto":"A104","torre":"A","piso":"1","lec_dic":1799.235,"lec_ene":1823.086,"lec_feb":1841.92,"lec_mar":1857.412,"cons_ene":23.851,"cons_feb":18.834,"cons_mar":15.492,"total":58.177},{"depto":"A105","torre":"A","piso":"1","lec_dic":1068.237,"lec_ene":1078.675,"lec_feb":1091.312,"lec_mar":1103.209,"cons_ene":10.438,"cons_feb":12.637,"cons_mar":11.897,"total":34.972},{"depto":"A106","torre":"A","piso":"1","lec_dic":1100.694,"lec_ene":1117.554,"lec_feb":1130.839,"lec_mar":1144.124,"cons_ene":16.86,"cons_feb":13.285,"cons_mar":13.285,"total":43.43},{"depto":"A107","torre":"A","piso":"1","lec_dic":795.234,"lec_ene":798.197,"lec_feb":801.801,"lec_mar":805.405,"cons_ene":2.963,"cons_feb":3.604,"cons_mar":3.604,"total":10.171},{"depto":"A108","torre":"A","piso":"1","lec_dic":166.307,"lec_ene":181.581,"lec_feb":194.277,"lec_mar":205.631,"cons_ene":15.274,"cons_feb":12.696,"cons_mar":11.354,"total":39.324},{"depto":"A201","torre":"A","piso":"2","lec_dic":1765.049,"lec_ene":1774.08,"lec_feb":1786.888,"lec_mar":1795.116,"cons_ene":9.031,"cons_feb":12.808,"cons_mar":8.228,"total":30.067},{"depto":"A202","torre":"A","piso":"2","lec_dic":489.477,"lec_ene":489.593,"lec_feb":489.599,"lec_mar":489.599,"cons_ene":0.116,"cons_feb":0.006,"cons_mar":0.0,"total":0.122},{"depto":"A203","torre":"A","piso":"2","lec_dic":2220.018,"lec_ene":2234.845,"lec_feb":2250.507,"lec_mar":2259.558,"cons_ene":14.827,"cons_feb":15.662,"cons_mar":9.051,"total":39.54},{"depto":"A204","torre":"A","piso":"2","lec_dic":1828.832,"lec_ene":1844.772,"lec_feb":1869.388,"lec_mar":1894.004,"cons_ene":15.94,"cons_feb":24.616,"cons_mar":24.616,"total":65.172},{"depto":"A206","torre":"A","piso":"2","lec_dic":1467.872,"lec_ene":1493.081,"lec_feb":1506.679,"lec_mar":1525.906,"cons_ene":25.209,"cons_feb":13.598,"cons_mar":19.227,"total":58.034},{"depto":"A207","torre":"A","piso":"2","lec_dic":829.863,"lec_ene":840.879,"lec_feb":851.213,"lec_mar":859.621,"cons_ene":11.016,"cons_feb":10.334,"cons_mar":8.408,"total":29.758},{"depto":"A208","torre":"A","piso":"2","lec_dic":1545.618,"lec_ene":1550.096,"lec_feb":1554.752,"lec_mar":1562.086,"cons_ene":4.478,"cons_feb":4.656,"cons_mar":7.334,"total":16.468},{"depto":"A209","torre":"A","piso":"2","lec_dic":121.632,"lec_ene":128.302,"lec_feb":133.492,"lec_mar":137.926,"cons_ene":6.67,"cons_feb":5.19,"cons_mar":4.434,"total":16.294},{"depto":"A210","torre":"A","piso":"2","lec_dic":1334.139,"lec_ene":1346.766,"lec_feb":1358.098,"lec_mar":1368.582,"cons_ene":12.627,"cons_feb":11.332,"cons_mar":10.484,"total":34.443},{"depto":"A301","torre":"A","piso":"3","lec_dic":334.826,"lec_ene":339.886,"lec_feb":340.126,"lec_mar":341.273,"cons_ene":5.06,"cons_feb":0.24,"cons_mar":1.147,"total":6.447},{"depto":"A302","torre":"A","piso":"3","lec_dic":2.223,"lec_ene":2.222,"lec_feb":2.223,"lec_mar":2.223,"cons_ene":-0.001,"cons_feb":0.001,"cons_mar":0.0,"total":0.0},{"depto":"A303","torre":"A","piso":"3","lec_dic":505.835,"lec_ene":528.373,"lec_feb":544.064,"lec_mar":559.755,"cons_ene":22.538,"cons_feb":15.691,"cons_mar":15.691,"total":53.92},{"depto":"A304","torre":"A","piso":"3","lec_dic":665.705,"lec_ene":672.014,"lec_feb":677.938,"lec_mar":683.227,"cons_ene":6.309,"cons_feb":5.924,"cons_mar":5.289,"total":17.522},{"depto":"A305","torre":"A","piso":"3","lec_dic":424.318,"lec_ene":431.404,"lec_feb":447.342,"lec_mar":453.54,"cons_ene":7.086,"cons_feb":15.938,"cons_mar":6.198,"total":29.222},{"depto":"A306","torre":"A","piso":"3","lec_dic":525.279,"lec_ene":537.097,"lec_feb":547.465,"lec_mar":556.836,"cons_ene":11.818,"cons_feb":10.368,"cons_mar":9.371,"total":31.557},{"depto":"A307","torre":"A","piso":"3","lec_dic":529.651,"lec_ene":540.51,"lec_feb":542.753,"lec_mar":551.105,"cons_ene":10.859,"cons_feb":2.243,"cons_mar":8.352,"total":21.454},{"depto":"A308","torre":"A","piso":"3","lec_dic":270.635,"lec_ene":286.556,"lec_feb":301.728,"lec_mar":317.141,"cons_ene":15.921,"cons_feb":15.172,"cons_mar":15.413,"total":46.506},{"depto":"A309","torre":"A","piso":"3","lec_dic":362.182,"lec_ene":367.521,"lec_feb":374.326,"lec_mar":381.196,"cons_ene":5.339,"cons_feb":6.805,"cons_mar":6.87,"total":19.014},{"depto":"A310","torre":"A","piso":"3","lec_dic":1183.52,"lec_ene":1198.773,"lec_feb":1210.802,"lec_mar":1230.568,"cons_ene":15.253,"cons_feb":12.029,"cons_mar":19.766,"total":47.048},{"depto":"A401","torre":"A","piso":"4","lec_dic":875.612,"lec_ene":888.599,"lec_feb":900.646,"lec_mar":913.032,"cons_ene":12.987,"cons_feb":12.047,"cons_mar":12.386,"total":37.42},{"depto":"A402","torre":"A","piso":"4","lec_dic":297.833,"lec_ene":300.252,"lec_feb":301.004,"lec_mar":302.947,"cons_ene":2.419,"cons_feb":0.752,"cons_mar":1.943,"total":5.114},{"depto":"A403","torre":"A","piso":"4","lec_dic":803.735,"lec_ene":812.119,"lec_feb":818.81,"lec_mar":825.501,"cons_ene":8.384,"cons_feb":6.691,"cons_mar":6.691,"total":21.766},{"depto":"A404","torre":"A","piso":"4","lec_dic":838.067,"lec_ene":845.705,"lec_feb":853.008,"lec_mar":859.067,"cons_ene":7.638,"cons_feb":7.303,"cons_mar":6.059,"total":21.0},{"depto":"A406","torre":"A","piso":"4","lec_dic":792.253,"lec_ene":798.786,"lec_feb":804.3,"lec_mar":810.439,"cons_ene":6.533,"cons_feb":5.514,"cons_mar":6.139,"total":18.186},{"depto":"A407","torre":"A","piso":"4","lec_dic":703.122,"lec_ene":720.317,"lec_feb":734.986,"lec_mar":747.7,"cons_ene":17.195,"cons_feb":14.669,"cons_mar":12.714,"total":44.578},{"depto":"A408","torre":"A","piso":"4","lec_dic":1036.459,"lec_ene":1054.359,"lec_feb":1071.567,"lec_mar":1087.33,"cons_ene":17.9,"cons_feb":17.208,"cons_mar":15.763,"total":50.871},{"depto":"A409","torre":"A","piso":"4","lec_dic":1674.292,"lec_ene":1684.128,"lec_feb":1697.567,"lec_mar":1710.715,"cons_ene":9.836,"cons_feb":13.439,"cons_mar":13.148,"total":36.423},{"depto":"A410","torre":"A","piso":"4","lec_dic":1496.901,"lec_ene":1520.584,"lec_feb":1544.267,"lec_mar":1553.31,"cons_ene":23.683,"cons_feb":23.683,"cons_mar":9.043,"total":56.409},{"depto":"A501","torre":"A","piso":"5","lec_dic":1634.41,"lec_ene":1651.317,"lec_feb":1666.236,"lec_mar":1680.183,"cons_ene":16.907,"cons_feb":14.919,"cons_mar":13.947,"total":45.773},{"depto":"A502","torre":"A","piso":"5","lec_dic":1233.047,"lec_ene":1237.422,"lec_feb":1241.613,"lec_mar":1245.507,"cons_ene":4.375,"cons_feb":4.191,"cons_mar":3.894,"total":12.46},{"depto":"A503","torre":"A","piso":"5","lec_dic":551.681,"lec_ene":575.667,"lec_feb":595.87,"lec_mar":611.185,"cons_ene":23.986,"cons_feb":20.203,"cons_mar":15.315,"total":59.504},{"depto":"A504","torre":"A","piso":"5","lec_dic":476.9,"lec_ene":485.456,"lec_feb":497.095,"lec_mar":502.303,"cons_ene":8.556,"cons_feb":11.639,"cons_mar":5.208,"total":25.403},{"depto":"A505","torre":"A","piso":"5","lec_dic":670.42,"lec_ene":680.001,"lec_feb":687.038,"lec_mar":692.574,"cons_ene":9.581,"cons_feb":7.037,"cons_mar":5.536,"total":22.154},{"depto":"A506","torre":"A","piso":"5","lec_dic":1379.1,"lec_ene":1383.739,"lec_feb":1387.037,"lec_mar":1391.911,"cons_ene":4.639,"cons_feb":3.298,"cons_mar":4.874,"total":12.811},{"depto":"A507","torre":"A","piso":"5","lec_dic":537.163,"lec_ene":545.333,"lec_feb":551.667,"lec_mar":574.155,"cons_ene":8.17,"cons_feb":6.334,"cons_mar":22.488,"total":36.992},{"depto":"A508","torre":"A","piso":"5","lec_dic":762.763,"lec_ene":769.98,"lec_feb":775.673,"lec_mar":780.579,"cons_ene":7.217,"cons_feb":5.693,"cons_mar":4.906,"total":17.816},{"depto":"A509","torre":"A","piso":"5","lec_dic":1403.207,"lec_ene":1419.956,"lec_feb":1436.097,"lec_mar":1449.138,"cons_ene":16.749,"cons_feb":16.141,"cons_mar":13.041,"total":45.931},{"depto":"A510","torre":"A","piso":"5","lec_dic":1170.794,"lec_ene":1228.64,"lec_feb":1298.248,"lec_mar":1326.486,"cons_ene":57.846,"cons_feb":69.608,"cons_mar":28.238,"total":155.692},{"depto":"A601","torre":"A","piso":"6","lec_dic":1194.14,"lec_ene":1225.707,"lec_feb":1273.643,"lec_mar":1305.21,"cons_ene":31.567,"cons_feb":47.936,"cons_mar":31.567,"total":111.07},{"depto":"A602","torre":"A","piso":"6","lec_dic":1277.184,"lec_ene":1292.976,"lec_feb":1306.173,"lec_mar":1315.856,"cons_ene":15.792,"cons_feb":13.197,"cons_mar":9.683,"total":38.672},{"depto":"A603","torre":"A","piso":"6","lec_dic":1372.683,"lec_ene":1390.87,"lec_feb":1401.877,"lec_mar":1410.186,"cons_ene":18.187,"cons_feb":11.007,"cons_mar":8.309,"total":37.503},{"depto":"A604","torre":"A","piso":"6","lec_dic":1755.653,"lec_ene":1776.302,"lec_feb":1796.951,"lec_mar":1799.115,"cons_ene":20.649,"cons_feb":20.649,"cons_mar":2.164,"total":43.462},{"depto":"A606","torre":"A","piso":"6","lec_dic":937.202,"lec_ene":949.865,"lec_feb":964.375,"lec_mar":976.32,"cons_ene":12.663,"cons_feb":14.51,"cons_mar":11.945,"total":39.118},{"depto":"A607","torre":"A","piso":"6","lec_dic":1667.27,"lec_ene":1669.327,"lec_feb":1690.307,"lec_mar":1708.175,"cons_ene":2.057,"cons_feb":20.98,"cons_mar":17.868,"total":40.905},{"depto":"A608","torre":"A","piso":"6","lec_dic":434.202,"lec_ene":440.959,"lec_feb":446.779,"lec_mar":450.613,"cons_ene":6.757,"cons_feb":5.82,"cons_mar":3.834,"total":16.411},{"depto":"A609","torre":"A","piso":"6","lec_dic":1195.899,"lec_ene":1213.844,"lec_feb":1231.789,"lec_mar":1237.742,"cons_ene":17.945,"cons_feb":17.945,"cons_mar":5.953,"total":41.843},{"depto":"A610","torre":"A","piso":"6","lec_dic":1328.693,"lec_ene":1340.401,"lec_feb":1349.458,"lec_mar":1358.501,"cons_ene":11.708,"cons_feb":9.057,"cons_mar":9.043,"total":29.808},{"depto":"A701","torre":"A","piso":"7","lec_dic":1578.316,"lec_ene":1590.889,"lec_feb":1598.959,"lec_mar":1606.651,"cons_ene":12.573,"cons_feb":8.07,"cons_mar":7.692,"total":28.335},{"depto":"A702","torre":"A","piso":"7","lec_dic":1238.489,"lec_ene":1243.503,"lec_feb":1248.209,"lec_mar":1252.266,"cons_ene":5.014,"cons_feb":4.706,"cons_mar":4.057,"total":13.777},{"depto":"A703","torre":"A","piso":"7","lec_dic":1213.848,"lec_ene":1222.38,"lec_feb":1229.037,"lec_mar":1233.699,"cons_ene":8.532,"cons_feb":6.657,"cons_mar":4.662,"total":19.851},{"depto":"A704","torre":"A","piso":"7","lec_dic":619.558,"lec_ene":622.243,"lec_feb":625.133,"lec_mar":629.15,"cons_ene":2.685,"cons_feb":2.89,"cons_mar":4.017,"total":9.592},{"depto":"A705","torre":"A","piso":"7","lec_dic":788.156,"lec_ene":794.609,"lec_feb":799.444,"lec_mar":804.624,"cons_ene":6.453,"cons_feb":4.835,"cons_mar":5.18,"total":16.468},{"depto":"A706","torre":"A","piso":"7","lec_dic":1042.083,"lec_ene":1053.94,"lec_feb":1065.501,"lec_mar":1075.205,"cons_ene":11.857,"cons_feb":11.561,"cons_mar":9.704,"total":33.122},{"depto":"A707","torre":"A","piso":"7","lec_dic":1888.985,"lec_ene":1917.075,"lec_feb":1943.897,"lec_mar":1975.149,"cons_ene":28.09,"cons_feb":26.822,"cons_mar":31.252,"total":86.164},{"depto":"A708","torre":"A","piso":"7","lec_dic":566.609,"lec_ene":567.33,"lec_feb":568.07,"lec_mar":574.763,"cons_ene":0.721,"cons_feb":0.74,"cons_mar":6.693,"total":8.154},{"depto":"A709","torre":"A","piso":"7","lec_dic":2368.813,"lec_ene":2402.32,"lec_feb":2426.296,"lec_mar":2452.838,"cons_ene":33.507,"cons_feb":23.976,"cons_mar":26.542,"total":84.025},{"depto":"A710","torre":"A","piso":"7","lec_dic":338.298,"lec_ene":358.703,"lec_feb":375.257,"lec_mar":391.211,"cons_ene":20.405,"cons_feb":16.554,"cons_mar":15.954,"total":52.913},{"depto":"A801","torre":"A","piso":"8","lec_dic":5.983,"lec_ene":5.983,"lec_feb":5.983,"lec_mar":5.983,"cons_ene":0.0,"cons_feb":0.0,"cons_mar":0.0,"total":0.0},{"depto":"A802","torre":"A","piso":"8","lec_dic":1360.896,"lec_ene":1367.913,"lec_feb":1373.374,"lec_mar":1379.801,"cons_ene":7.017,"cons_feb":5.461,"cons_mar":6.427,"total":18.905},{"depto":"A803","torre":"A","piso":"8","lec_dic":864.103,"lec_ene":880.999,"lec_feb":906.295,"lec_mar":920.917,"cons_ene":16.896,"cons_feb":25.296,"cons_mar":14.622,"total":56.814},{"depto":"A804","torre":"A","piso":"8","lec_dic":1667.075,"lec_ene":1679.189,"lec_feb":1687.762,"lec_mar":1696.647,"cons_ene":12.114,"cons_feb":8.573,"cons_mar":8.885,"total":29.572},{"depto":"A806","torre":"A","piso":"8","lec_dic":1315.201,"lec_ene":1332.107,"lec_feb":1345.222,"lec_mar":1358.337,"cons_ene":16.906,"cons_feb":13.115,"cons_mar":13.115,"total":43.136},{"depto":"A807","torre":"A","piso":"8","lec_dic":481.001,"lec_ene":486.42,"lec_feb":490.533,"lec_mar":494.176,"cons_ene":5.419,"cons_feb":4.113,"cons_mar":3.643,"total":13.175},{"depto":"A808","torre":"A","piso":"8","lec_dic":1629.951,"lec_ene":1651.544,"lec_feb":1673.114,"lec_mar":1691.615,"cons_ene":21.593,"cons_feb":21.57,"cons_mar":18.501,"total":61.664},{"depto":"A809","torre":"A","piso":"8","lec_dic":1558.125,"lec_ene":1576.168,"lec_feb":1588.504,"lec_mar":1602.476,"cons_ene":18.043,"cons_feb":12.336,"cons_mar":13.972,"total":44.351},{"depto":"A810","torre":"A","piso":"8","lec_dic":1484.871,"lec_ene":1496.918,"lec_feb":1505.579,"lec_mar":1513.757,"cons_ene":12.047,"cons_feb":8.661,"cons_mar":8.178,"total":28.886},{"depto":"B101","torre":"B","piso":"1","lec_dic":828.078,"lec_ene":837.967,"lec_feb":847.635,"lec_mar":858.365,"cons_ene":9.889,"cons_feb":9.668,"cons_mar":10.73,"total":30.287},{"depto":"B102","torre":"B","piso":"1","lec_dic":1717.135,"lec_ene":1738.522,"lec_feb":1742.764,"lec_mar":1751.759,"cons_ene":21.387,"cons_feb":4.242,"cons_mar":8.995,"total":34.624},{"depto":"B103","torre":"B","piso":"1","lec_dic":1456.765,"lec_ene":1475.762,"lec_feb":1490.39,"lec_mar":1507.998,"cons_ene":18.997,"cons_feb":14.628,"cons_mar":17.608,"total":51.233},{"depto":"B104","torre":"B","piso":"1","lec_dic":2475.74,"lec_ene":2504.168,"lec_feb":2522.196,"lec_mar":2540.472,"cons_ene":28.428,"cons_feb":18.028,"cons_mar":18.276,"total":64.732},{"depto":"B105","torre":"B","piso":"1","lec_dic":1329.898,"lec_ene":1339.274,"lec_feb":1349.94,"lec_mar":1357.112,"cons_ene":9.376,"cons_feb":10.666,"cons_mar":7.172,"total":27.214},{"depto":"B106","torre":"B","piso":"1","lec_dic":300.709,"lec_ene":307.827,"lec_feb":311.107,"lec_mar":313.587,"cons_ene":7.118,"cons_feb":3.28,"cons_mar":2.48,"total":12.878},{"depto":"B107","torre":"B","piso":"1","lec_dic":763.087,"lec_ene":790.702,"lec_feb":824.954,"lec_mar":855.965,"cons_ene":27.615,"cons_feb":34.252,"cons_mar":31.011,"total":92.878},{"depto":"B108","torre":"B","piso":"1","lec_dic":243.327,"lec_ene":243.343,"lec_feb":243.353,"lec_mar":243.602,"cons_ene":0.016,"cons_feb":0.01,"cons_mar":0.249,"total":0.275},{"depto":"B201","torre":"B","piso":"2","lec_dic":1049.149,"lec_ene":1058.583,"lec_feb":1066.729,"lec_mar":1072.58,"cons_ene":9.434,"cons_feb":8.146,"cons_mar":5.851,"total":23.431},{"depto":"B202","torre":"B","piso":"2","lec_dic":155.19,"lec_ene":155.419,"lec_feb":155.648,"lec_mar":155.648,"cons_ene":0.229,"cons_feb":0.229,"cons_mar":0.0,"total":0.458},{"depto":"B203","torre":"B","piso":"2","lec_dic":194.263,"lec_ene":208.353,"lec_feb":217.45,"lec_mar":226.547,"cons_ene":14.09,"cons_feb":9.097,"cons_mar":9.097,"total":32.284},{"depto":"B204","torre":"B","piso":"2","lec_dic":2206.606,"lec_ene":2231.053,"lec_feb":2253.86,"lec_mar":2272.15,"cons_ene":24.447,"cons_feb":22.807,"cons_mar":18.29,"total":65.544},{"depto":"B205","torre":"B","piso":"2","lec_dic":109.958,"lec_ene":132.504,"lec_feb":150.658,"lec_mar":166.448,"cons_ene":22.546,"cons_feb":18.154,"cons_mar":15.79,"total":56.49},{"depto":"B206","torre":"B","piso":"2","lec_dic":1186.514,"lec_ene":1205.115,"lec_feb":1220.575,"lec_mar":1235.661,"cons_ene":18.601,"cons_feb":15.46,"cons_mar":15.086,"total":49.147},{"depto":"B207","torre":"B","piso":"2","lec_dic":127.171,"lec_ene":129.433,"lec_feb":130.763,"lec_mar":133.917,"cons_ene":2.262,"cons_feb":1.33,"cons_mar":3.154,"total":6.746},{"depto":"B208","torre":"B","piso":"2","lec_dic":776.873,"lec_ene":782.822,"lec_feb":787.11,"lec_mar":791.398,"cons_ene":5.949,"cons_feb":4.288,"cons_mar":4.288,"total":14.525},{"depto":"B301","torre":"B","piso":"3","lec_dic":1148.575,"lec_ene":1167.564,"lec_feb":1184.807,"lec_mar":1197.657,"cons_ene":18.989,"cons_feb":17.243,"cons_mar":12.85,"total":49.082},{"depto":"B302","torre":"B","piso":"3","lec_dic":1551.465,"lec_ene":1570.418,"lec_feb":1583.8,"lec_mar":1595.248,"cons_ene":18.953,"cons_feb":13.382,"cons_mar":11.448,"total":43.783},{"depto":"B303","torre":"B","piso":"3","lec_dic":778.711,"lec_ene":791.179,"lec_feb":799.405,"lec_mar":807.224,"cons_ene":12.468,"cons_feb":8.226,"cons_mar":7.819,"total":28.513},{"depto":"B304","torre":"B","piso":"3","lec_dic":556.617,"lec_ene":556.67,"lec_feb":557.361,"lec_mar":558.285,"cons_ene":0.053,"cons_feb":0.691,"cons_mar":0.924,"total":1.668},{"depto":"B305","torre":"B","piso":"3","lec_dic":2113.47,"lec_ene":2139.497,"lec_feb":2160.991,"lec_mar":2182.485,"cons_ene":26.027,"cons_feb":21.494,"cons_mar":21.494,"total":69.015},{"depto":"B306","torre":"B","piso":"3","lec_dic":1289.055,"lec_ene":1316.375,"lec_feb":1353.339,"lec_mar":1379.655,"cons_ene":27.32,"cons_feb":36.964,"cons_mar":26.316,"total":90.6},{"depto":"B307","torre":"B","piso":"3","lec_dic":2928.739,"lec_ene":2956.598,"lec_feb":2982.707,"lec_mar":3006.425,"cons_ene":27.859,"cons_feb":26.109,"cons_mar":23.718,"total":77.686},{"depto":"B308","torre":"B","piso":"3","lec_dic":2120.718,"lec_ene":2134.683,"lec_feb":2149.19,"lec_mar":2163.697,"cons_ene":13.965,"cons_feb":14.507,"cons_mar":14.507,"total":42.979},{"depto":"B401","torre":"B","piso":"4","lec_dic":1173.047,"lec_ene":1179.914,"lec_feb":1186.255,"lec_mar":1191.942,"cons_ene":6.867,"cons_feb":6.341,"cons_mar":5.687,"total":18.895},{"depto":"B402","torre":"B","piso":"4","lec_dic":1009.497,"lec_ene":1019.083,"lec_feb":1022.458,"lec_mar":1029.212,"cons_ene":9.586,"cons_feb":3.375,"cons_mar":6.754,"total":19.715},{"depto":"B403","torre":"B","piso":"4","lec_dic":2437.621,"lec_ene":2469.319,"lec_feb":2494.957,"lec_mar":2523.035,"cons_ene":31.698,"cons_feb":25.638,"cons_mar":28.078,"total":85.414},{"depto":"B404","torre":"B","piso":"4","lec_dic":1720.459,"lec_ene":1738.897,"lec_feb":1757.731,"lec_mar":1766.095,"cons_ene":18.438,"cons_feb":18.834,"cons_mar":8.364,"total":45.636},{"depto":"B405","torre":"B","piso":"4","lec_dic":1187.993,"lec_ene":1205.787,"lec_feb":1223.933,"lec_mar":1234.15,"cons_ene":17.794,"cons_feb":18.146,"cons_mar":10.217,"total":46.157},{"depto":"B406","torre":"B","piso":"4","lec_dic":1153.94,"lec_ene":1157.577,"lec_feb":1160.351,"lec_mar":1163.138,"cons_ene":3.637,"cons_feb":2.774,"cons_mar":2.787,"total":9.198},{"depto":"B407","torre":"B","piso":"4","lec_dic":661.172,"lec_ene":666.965,"lec_feb":674.39,"lec_mar":679.888,"cons_ene":5.793,"cons_feb":7.425,"cons_mar":5.498,"total":18.716},{"depto":"B408","torre":"B","piso":"4","lec_dic":330.76,"lec_ene":336.755,"lec_feb":342.75,"lec_mar":353.236,"cons_ene":5.995,"cons_feb":5.995,"cons_mar":10.486,"total":22.476},{"depto":"B501","torre":"B","piso":"5","lec_dic":871.032,"lec_ene":889.758,"lec_feb":904.309,"lec_mar":914.847,"cons_ene":18.726,"cons_feb":14.551,"cons_mar":10.538,"total":43.815},{"depto":"B502","torre":"B","piso":"5","lec_dic":1025.779,"lec_ene":1030.742,"lec_feb":1043.188,"lec_mar":1060.772,"cons_ene":4.963,"cons_feb":12.446,"cons_mar":17.584,"total":34.993},{"depto":"B503","torre":"B","piso":"5","lec_dic":1350.0,"lec_ene":1365.299,"lec_feb":1380.247,"lec_mar":1395.195,"cons_ene":15.299,"cons_feb":14.948,"cons_mar":14.948,"total":45.195},{"depto":"B504","torre":"B","piso":"5","lec_dic":832.554,"lec_ene":836.254,"lec_feb":839.271,"lec_mar":841.8,"cons_ene":3.7,"cons_feb":3.017,"cons_mar":2.529,"total":9.246},{"depto":"B505","torre":"B","piso":"5","lec_dic":1349.607,"lec_ene":1366.164,"lec_feb":1378.339,"lec_mar":1389.757,"cons_ene":16.557,"cons_feb":12.175,"cons_mar":11.418,"total":40.15},{"depto":"B506","torre":"B","piso":"5","lec_dic":177.312,"lec_ene":194.718,"lec_feb":211.599,"lec_mar":227.825,"cons_ene":17.406,"cons_feb":16.881,"cons_mar":16.226,"total":50.513},{"depto":"B507","torre":"B","piso":"5","lec_dic":638.075,"lec_ene":650.73,"lec_feb":662.994,"lec_mar":671.873,"cons_ene":12.655,"cons_feb":12.264,"cons_mar":8.879,"total":33.798},{"depto":"B508","torre":"B","piso":"5","lec_dic":955.62,"lec_ene":969.196,"lec_feb":982.05,"lec_mar":993.979,"cons_ene":13.576,"cons_feb":12.854,"cons_mar":11.929,"total":38.359},{"depto":"B601","torre":"B","piso":"6","lec_dic":2116.321,"lec_ene":2145.077,"lec_feb":2168.945,"lec_mar":2191.006,"cons_ene":28.756,"cons_feb":23.868,"cons_mar":22.061,"total":74.685},{"depto":"B602","torre":"B","piso":"6","lec_dic":1604.707,"lec_ene":1604.707,"lec_feb":1604.707,"lec_mar":1604.707,"cons_ene":0.0,"cons_feb":0.0,"cons_mar":0.0,"total":0.0},{"depto":"B603","torre":"B","piso":"6","lec_dic":972.461,"lec_ene":977.337,"lec_feb":979.817,"lec_mar":984.766,"cons_ene":4.876,"cons_feb":2.48,"cons_mar":4.949,"total":12.305},{"depto":"B604","torre":"B","piso":"6","lec_dic":783.168,"lec_ene":788.96,"lec_feb":798.766,"lec_mar":809.407,"cons_ene":5.792,"cons_feb":9.806,"cons_mar":10.641,"total":26.239},{"depto":"B605","torre":"B","piso":"6","lec_dic":894.687,"lec_ene":905.523,"lec_feb":915.445,"lec_mar":923.243,"cons_ene":10.836,"cons_feb":9.922,"cons_mar":7.798,"total":28.556},{"depto":"B606","torre":"B","piso":"6","lec_dic":1259.869,"lec_ene":1275.225,"lec_feb":1293.231,"lec_mar":1303.864,"cons_ene":15.356,"cons_feb":18.006,"cons_mar":10.633,"total":43.995},{"depto":"B607","torre":"B","piso":"6","lec_dic":1696.287,"lec_ene":1709.618,"lec_feb":1723.854,"lec_mar":1740.591,"cons_ene":13.331,"cons_feb":14.236,"cons_mar":16.737,"total":44.304},{"depto":"B608","torre":"B","piso":"6","lec_dic":1608.223,"lec_ene":1621.689,"lec_feb":1636.782,"lec_mar":1655.816,"cons_ene":13.466,"cons_feb":15.093,"cons_mar":19.034,"total":47.593},{"depto":"B701","torre":"B","piso":"7","lec_dic":1044.897,"lec_ene":1050.291,"lec_feb":1054.464,"lec_mar":1062.043,"cons_ene":5.394,"cons_feb":4.173,"cons_mar":7.579,"total":17.146},{"depto":"B702","torre":"B","piso":"7","lec_dic":1284.078,"lec_ene":1297.71,"lec_feb":1312.235,"lec_mar":1323.783,"cons_ene":13.632,"cons_feb":14.525,"cons_mar":11.548,"total":39.705},{"depto":"B703","torre":"B","piso":"7","lec_dic":853.819,"lec_ene":860.681,"lec_feb":872.644,"lec_mar":881.13,"cons_ene":6.862,"cons_feb":11.963,"cons_mar":8.486,"total":27.311},{"depto":"B704","torre":"B","piso":"7","lec_dic":1662.288,"lec_ene":1662.457,"lec_feb":1685.784,"lec_mar":1701.515,"cons_ene":0.169,"cons_feb":23.327,"cons_mar":15.731,"total":39.227},{"depto":"B705","torre":"B","piso":"7","lec_dic":1401.084,"lec_ene":1415.216,"lec_feb":1429.552,"lec_mar":1454.307,"cons_ene":14.132,"cons_feb":14.336,"cons_mar":24.755,"total":53.223},{"depto":"B706","torre":"B","piso":"7","lec_dic":724.938,"lec_ene":735.091,"lec_feb":744.368,"lec_mar":751.075,"cons_ene":10.153,"cons_feb":9.277,"cons_mar":6.707,"total":26.137},{"depto":"B707","torre":"B","piso":"7","lec_dic":1138.606,"lec_ene":1153.106,"lec_feb":1163.428,"lec_mar":1173.824,"cons_ene":14.5,"cons_feb":10.322,"cons_mar":10.396,"total":35.218},{"depto":"B708","torre":"B","piso":"7","lec_dic":1522.848,"lec_ene":1525.951,"lec_feb":1536.696,"lec_mar":1547.111,"cons_ene":3.103,"cons_feb":10.745,"cons_mar":10.415,"total":24.263},{"depto":"B801","torre":"B","piso":"8","lec_dic":2013.962,"lec_ene":2039.013,"lec_feb":2059.638,"lec_mar":2077.27,"cons_ene":25.051,"cons_feb":20.625,"cons_mar":17.632,"total":63.308},{"depto":"B802","torre":"B","piso":"8","lec_dic":2190.941,"lec_ene":2204.345,"lec_feb":2235.228,"lec_mar":2258.259,"cons_ene":13.404,"cons_feb":30.883,"cons_mar":23.031,"total":67.318},{"depto":"B803","torre":"B","piso":"8","lec_dic":572.864,"lec_ene":578.379,"lec_feb":582.219,"lec_mar":585.376,"cons_ene":5.515,"cons_feb":3.84,"cons_mar":3.157,"total":12.512},{"depto":"B804","torre":"B","piso":"8","lec_dic":1342.291,"lec_ene":1362.451,"lec_feb":1391.643,"lec_mar":1414.26,"cons_ene":20.16,"cons_feb":29.192,"cons_mar":22.617,"total":71.969},{"depto":"B805","torre":"B","piso":"8","lec_dic":536.245,"lec_ene":537.07,"lec_feb":538.317,"lec_mar":540.188,"cons_ene":0.825,"cons_feb":1.247,"cons_mar":1.871,"total":3.943},{"depto":"B806","torre":"B","piso":"8","lec_dic":1041.78,"lec_ene":1047.237,"lec_feb":1052.673,"lec_mar":1053.069,"cons_ene":5.457,"cons_feb":5.436,"cons_mar":0.396,"total":11.289},{"depto":"B807","torre":"B","piso":"8","lec_dic":927.766,"lec_ene":943.059,"lec_feb":958.459,"lec_mar":965.327,"cons_ene":15.293,"cons_feb":15.4,"cons_mar":6.868,"total":37.561},{"depto":"B808","torre":"B","piso":"8","lec_dic":370.564,"lec_ene":372.603,"lec_feb":375.195,"lec_mar":377.87,"cons_ene":2.039,"cons_feb":2.592,"cons_mar":2.675,"total":7.306},{"depto":"C101","torre":"C","piso":"1","lec_dic":1914.816,"lec_ene":1934.355,"lec_feb":1948.54,"lec_mar":1963.292,"cons_ene":19.539,"cons_feb":14.185,"cons_mar":14.752,"total":48.476},{"depto":"C102","torre":"C","piso":"1","lec_dic":528.067,"lec_ene":528.681,"lec_feb":539.602,"lec_mar":546.699,"cons_ene":0.614,"cons_feb":10.921,"cons_mar":7.097,"total":18.632},{"depto":"C103","torre":"C","piso":"1","lec_dic":1367.554,"lec_ene":1377.162,"lec_feb":1385.549,"lec_mar":1394.277,"cons_ene":9.608,"cons_feb":8.387,"cons_mar":8.728,"total":26.723},{"depto":"C104","torre":"C","piso":"1","lec_dic":1810.511,"lec_ene":1818.054,"lec_feb":1823.573,"lec_mar":1840.364,"cons_ene":7.543,"cons_feb":5.519,"cons_mar":16.791,"total":29.853},{"depto":"C105","torre":"C","piso":"1","lec_dic":969.01,"lec_ene":971.147,"lec_feb":972.829,"lec_mar":976.475,"cons_ene":2.137,"cons_feb":1.682,"cons_mar":3.646,"total":7.465},{"depto":"C106","torre":"C","piso":"1","lec_dic":554.487,"lec_ene":558.893,"lec_feb":565.362,"lec_mar":569.588,"cons_ene":4.406,"cons_feb":6.469,"cons_mar":4.226,"total":15.101},{"depto":"C107","torre":"C","piso":"1","lec_dic":1201.442,"lec_ene":1213.304,"lec_feb":1225.242,"lec_mar":1231.916,"cons_ene":11.862,"cons_feb":11.938,"cons_mar":6.674,"total":30.474},{"depto":"C108","torre":"C","piso":"1","lec_dic":415.291,"lec_ene":420.199,"lec_feb":423.949,"lec_mar":427.699,"cons_ene":4.908,"cons_feb":3.75,"cons_mar":3.75,"total":12.408},{"depto":"C201","torre":"C","piso":"2","lec_dic":1206.458,"lec_ene":1226.094,"lec_feb":1244.164,"lec_mar":1261.547,"cons_ene":19.636,"cons_feb":18.07,"cons_mar":17.383,"total":55.089},{"depto":"C202","torre":"C","piso":"2","lec_dic":514.804,"lec_ene":524.909,"lec_feb":534.982,"lec_mar":543.821,"cons_ene":10.105,"cons_feb":10.073,"cons_mar":8.839,"total":29.017},{"depto":"C203","torre":"C","piso":"2","lec_dic":1465.986,"lec_ene":1477.453,"lec_feb":1487.126,"lec_mar":1495.932,"cons_ene":11.467,"cons_feb":9.673,"cons_mar":8.806,"total":29.946},{"depto":"C204","torre":"C","piso":"2","lec_dic":1513.223,"lec_ene":1515.845,"lec_feb":1520.12,"lec_mar":1542.951,"cons_ene":2.622,"cons_feb":4.275,"cons_mar":22.831,"total":29.728},{"depto":"C205","torre":"C","piso":"2","lec_dic":1349.068,"lec_ene":1356.9,"lec_feb":1364.732,"lec_mar":1372.227,"cons_ene":7.832,"cons_feb":7.832,"cons_mar":7.495,"total":23.159},{"depto":"C207","torre":"C","piso":"2","lec_dic":952.266,"lec_ene":955.898,"lec_feb":960.142,"lec_mar":962.548,"cons_ene":3.632,"cons_feb":4.244,"cons_mar":2.406,"total":10.282},{"depto":"C208","torre":"C","piso":"2","lec_dic":777.759,"lec_ene":798.952,"lec_feb":816.801,"lec_mar":832.757,"cons_ene":21.193,"cons_feb":17.849,"cons_mar":15.956,"total":54.998},{"depto":"C301","torre":"C","piso":"3","lec_dic":870.489,"lec_ene":873.339,"lec_feb":876.365,"lec_mar":879.064,"cons_ene":2.85,"cons_feb":3.026,"cons_mar":2.699,"total":8.575},{"depto":"C302","torre":"C","piso":"3","lec_dic":935.704,"lec_ene":949.2,"lec_feb":959.742,"lec_mar":969.259,"cons_ene":13.496,"cons_feb":10.542,"cons_mar":9.517,"total":33.555},{"depto":"C303","torre":"C","piso":"3","lec_dic":1304.164,"lec_ene":1312.854,"lec_feb":1319.165,"lec_mar":1327.473,"cons_ene":8.69,"cons_feb":6.311,"cons_mar":8.308,"total":23.309},{"depto":"C304","torre":"C","piso":"3","lec_dic":2251.754,"lec_ene":2267.127,"lec_feb":2281.122,"lec_mar":2293.639,"cons_ene":15.373,"cons_feb":13.995,"cons_mar":12.517,"total":41.885},{"depto":"C305","torre":"C","piso":"3","lec_dic":1168.396,"lec_ene":1185.813,"lec_feb":1202.207,"lec_mar":1215.791,"cons_ene":17.417,"cons_feb":16.394,"cons_mar":13.584,"total":47.395},{"depto":"C306","torre":"C","piso":"3","lec_dic":156.502,"lec_ene":170.919,"lec_feb":174.155,"lec_mar":180.374,"cons_ene":14.417,"cons_feb":3.236,"cons_mar":6.219,"total":23.872},{"depto":"C307","torre":"C","piso":"3","lec_dic":675.084,"lec_ene":695.535,"lec_feb":706.365,"lec_mar":716.209,"cons_ene":20.451,"cons_feb":10.83,"cons_mar":9.844,"total":41.125},{"depto":"C308","torre":"C","piso":"3","lec_dic":1241.768,"lec_ene":1251.523,"lec_feb":1258.75,"lec_mar":1264.737,"cons_ene":9.755,"cons_feb":7.227,"cons_mar":5.987,"total":22.969},{"depto":"C401","torre":"C","piso":"4","lec_dic":1488.284,"lec_ene":1499.486,"lec_feb":1510.687,"lec_mar":1519.263,"cons_ene":11.202,"cons_feb":11.201,"cons_mar":8.576,"total":30.979},{"depto":"C402","torre":"C","piso":"4","lec_dic":668.854,"lec_ene":677.207,"lec_feb":683.822,"lec_mar":689.788,"cons_ene":8.353,"cons_feb":6.615,"cons_mar":5.966,"total":20.934},{"depto":"C403","torre":"C","piso":"4","lec_dic":1834.282,"lec_ene":1849.473,"lec_feb":1868.134,"lec_mar":1882.005,"cons_ene":15.191,"cons_feb":18.661,"cons_mar":13.871,"total":47.723},{"depto":"C404","torre":"C","piso":"4","lec_dic":929.247,"lec_ene":936.79,"lec_feb":943.018,"lec_mar":949.35,"cons_ene":7.543,"cons_feb":6.228,"cons_mar":6.332,"total":20.103},{"depto":"C405","torre":"C","piso":"4","lec_dic":820.99,"lec_ene":830.017,"lec_feb":838.218,"lec_mar":846.201,"cons_ene":9.027,"cons_feb":8.201,"cons_mar":7.983,"total":25.211},{"depto":"C407","torre":"C","piso":"4","lec_dic":1000.145,"lec_ene":1011.245,"lec_feb":1021.445,"lec_mar":1021.445,"cons_ene":11.1,"cons_feb":10.2,"cons_mar":0.0,"total":21.3},{"depto":"C408","torre":"C","piso":"4","lec_dic":889.082,"lec_ene":902.055,"lec_feb":921.281,"lec_mar":947.544,"cons_ene":12.973,"cons_feb":19.226,"cons_mar":26.263,"total":58.462},{"depto":"C501","torre":"C","piso":"5","lec_dic":721.317,"lec_ene":731.036,"lec_feb":738.685,"lec_mar":745.982,"cons_ene":9.719,"cons_feb":7.649,"cons_mar":7.297,"total":24.665},{"depto":"C502","torre":"C","piso":"5","lec_dic":797.085,"lec_ene":803.387,"lec_feb":808.539,"lec_mar":814.128,"cons_ene":6.302,"cons_feb":5.152,"cons_mar":5.589,"total":17.043},{"depto":"C503","torre":"C","piso":"5","lec_dic":777.737,"lec_ene":786.757,"lec_feb":795.777,"lec_mar":795.777,"cons_ene":9.02,"cons_feb":9.02,"cons_mar":0.0,"total":18.04},{"depto":"C504","torre":"C","piso":"5","lec_dic":940.544,"lec_ene":949.399,"lec_feb":950.197,"lec_mar":950.864,"cons_ene":8.855,"cons_feb":0.798,"cons_mar":0.667,"total":10.32},{"depto":"C505","torre":"C","piso":"5","lec_dic":1525.913,"lec_ene":1542.836,"lec_feb":1555.209,"lec_mar":1566.519,"cons_ene":16.923,"cons_feb":12.373,"cons_mar":11.31,"total":40.606},{"depto":"C506","torre":"C","piso":"5","lec_dic":757.765,"lec_ene":763.503,"lec_feb":770.47,"lec_mar":781.582,"cons_ene":5.738,"cons_feb":6.967,"cons_mar":11.112,"total":23.817},{"depto":"C507","torre":"C","piso":"5","lec_dic":1467.303,"lec_ene":1467.367,"lec_feb":1467.471,"lec_mar":1467.531,"cons_ene":0.064,"cons_feb":0.104,"cons_mar":0.06,"total":0.228},{"depto":"C508","torre":"C","piso":"5","lec_dic":71.427,"lec_ene":86.314,"lec_feb":93.612,"lec_mar":100.91,"cons_ene":14.887,"cons_feb":7.298,"cons_mar":7.298,"total":29.483},{"depto":"C601","torre":"C","piso":"6","lec_dic":1377.793,"lec_ene":1397.115,"lec_feb":1406.615,"lec_mar":1414.345,"cons_ene":19.322,"cons_feb":9.5,"cons_mar":7.73,"total":36.552},{"depto":"C602","torre":"C","piso":"6","lec_dic":1752.119,"lec_ene":1763.834,"lec_feb":1778.352,"lec_mar":1788.042,"cons_ene":11.715,"cons_feb":14.518,"cons_mar":9.69,"total":35.923},{"depto":"C603","torre":"C","piso":"6","lec_dic":990.418,"lec_ene":995.248,"lec_feb":1000.55,"lec_mar":1005.641,"cons_ene":4.83,"cons_feb":5.302,"cons_mar":5.091,"total":15.223},{"depto":"C604","torre":"C","piso":"6","lec_dic":1207.034,"lec_ene":1213.357,"lec_feb":1221.012,"lec_mar":1232.412,"cons_ene":6.323,"cons_feb":7.655,"cons_mar":11.4,"total":25.378},{"depto":"C605","torre":"C","piso":"6","lec_dic":488.776,"lec_ene":496.929,"lec_feb":501.501,"lec_mar":505.406,"cons_ene":8.153,"cons_feb":4.572,"cons_mar":3.905,"total":16.63},{"depto":"C607","torre":"C","piso":"6","lec_dic":1351.743,"lec_ene":1368.668,"lec_feb":1387.309,"lec_mar":1399.468,"cons_ene":16.925,"cons_feb":18.641,"cons_mar":12.159,"total":47.725},{"depto":"C608","torre":"C","piso":"6","lec_dic":1514.395,"lec_ene":1532.178,"lec_feb":1545.791,"lec_mar":1568.095,"cons_ene":17.783,"cons_feb":13.613,"cons_mar":22.304,"total":53.7},{"depto":"C701","torre":"C","piso":"7","lec_dic":1394.204,"lec_ene":1406.631,"lec_feb":1414.029,"lec_mar":1423.183,"cons_ene":12.427,"cons_feb":7.398,"cons_mar":9.154,"total":28.979},{"depto":"C702","torre":"C","piso":"7","lec_dic":1042.934,"lec_ene":1063.477,"lec_feb":1078.436,"lec_mar":1092.172,"cons_ene":20.543,"cons_feb":14.959,"cons_mar":13.736,"total":49.238},{"depto":"C703","torre":"C","piso":"7","lec_dic":926.357,"lec_ene":941.039,"lec_feb":954.519,"lec_mar":966.166,"cons_ene":14.682,"cons_feb":13.48,"cons_mar":11.647,"total":39.809},{"depto":"C704","torre":"C","piso":"7","lec_dic":1347.74,"lec_ene":1368.747,"lec_feb":1378.213,"lec_mar":1388.3,"cons_ene":21.007,"cons_feb":9.466,"cons_mar":10.087,"total":40.56},{"depto":"C705","torre":"C","piso":"7","lec_dic":885.274,"lec_ene":911.201,"lec_feb":911.331,"lec_mar":911.894,"cons_ene":25.927,"cons_feb":0.13,"cons_mar":0.563,"total":26.62},{"depto":"C706","torre":"C","piso":"7","lec_dic":1054.996,"lec_ene":1071.477,"lec_feb":1086.688,"lec_mar":1096.231,"cons_ene":16.481,"cons_feb":15.211,"cons_mar":9.543,"total":41.235},{"depto":"C707","torre":"C","piso":"7","lec_dic":37.101,"lec_ene":38.872,"lec_feb":40.964,"lec_mar":42.138,"cons_ene":1.771,"cons_feb":2.092,"cons_mar":1.174,"total":5.037},{"depto":"C708","torre":"C","piso":"7","lec_dic":1222.469,"lec_ene":1238.415,"lec_feb":1252.123,"lec_mar":1261.798,"cons_ene":15.946,"cons_feb":13.708,"cons_mar":9.675,"total":39.329},{"depto":"C801","torre":"C","piso":"8","lec_dic":977.639,"lec_ene":979.881,"lec_feb":982.308,"lec_mar":984.671,"cons_ene":2.242,"cons_feb":2.427,"cons_mar":2.363,"total":7.032},{"depto":"C802","torre":"C","piso":"8","lec_dic":1012.512,"lec_ene":1021.707,"lec_feb":1023.355,"lec_mar":1036.797,"cons_ene":9.195,"cons_feb":1.648,"cons_mar":13.442,"total":24.285},{"depto":"C803","torre":"C","piso":"8","lec_dic":789.285,"lec_ene":797.877,"lec_feb":805.222,"lec_mar":813.123,"cons_ene":8.592,"cons_feb":7.345,"cons_mar":7.901,"total":23.838},{"depto":"C804","torre":"C","piso":"8","lec_dic":574.76,"lec_ene":580.88,"lec_feb":585.116,"lec_mar":589.661,"cons_ene":6.12,"cons_feb":4.236,"cons_mar":4.545,"total":14.901},{"depto":"C805","torre":"C","piso":"8","lec_dic":1321.107,"lec_ene":1336.852,"lec_feb":1359.46,"lec_mar":1372.692,"cons_ene":15.745,"cons_feb":22.608,"cons_mar":13.232,"total":51.585},{"depto":"C807","torre":"C","piso":"8","lec_dic":1608.489,"lec_ene":1623.503,"lec_feb":1638.768,"lec_mar":1651.31,"cons_ene":15.014,"cons_feb":15.265,"cons_mar":12.542,"total":42.821},{"depto":"C808","torre":"C","piso":"8","lec_dic":339.101,"lec_ene":340.836,"lec_feb":343.929,"lec_mar":346.624,"cons_ene":1.735,"cons_feb":3.093,"cons_mar":2.695,"total":7.523}];
+
+const MONTHS=['cons_ene','cons_feb','cons_mar'];
+const MLABELS=['Enero 2026','Febrero 2026','Marzo 2026'];
+const LECLABELS=['Dic 2025','Ene 2026','Feb 2026','Mar 2026'];
+const LECKEYS=['lec_dic','lec_ene','lec_feb','lec_mar'];
+const COLORS={A:'#4a9eff',B:'#2dd4a0',C:'#f5a623'};
+
+let deptoChart=null, rangoChart=null, tortaChart=null, pisoChart=null;
+
+Chart.defaults.color='#8b90a0';
+Chart.defaults.borderColor='rgba(255,255,255,0.07)';
+Chart.defaults.font.family="'DM Sans', sans-serif";
+
+function getVal(row,mes){
+  if(mes==='todas'||mes==='total') return row.total;
+  return row[mes]||0;
+}
+
+function getFiltered(){
+  const t=document.getElementById('filtroTorre').value;
+  const m=document.getElementById('filtroMes').value;
+  return {data:DATA.filter(x=>t==='todas'||x.torre===t), mes:m};
+}
+
+function updateCards(){
+  const {data,mes}=getFiltered();
+  const vals=data.map(r=>getVal(r,mes)).filter(v=>v>0);
+  const total=vals.reduce((a,b)=>a+b,0);
+  const prom=vals.length?total/vals.length:0;
+  const sorted=[...data].sort((a,b)=>getVal(a,mes)-getVal(b,mes));
+  const minR=sorted[0], maxR=sorted[sorted.length-1];
+  document.getElementById('tc-total').textContent=total.toFixed(1)+' m³';
+  document.getElementById('tc-prom').textContent=prom.toFixed(1)+' m³';
+  document.getElementById('tc-max').textContent=getVal(maxR,mes).toFixed(1)+' m³';
+  document.getElementById('tc-max-d').textContent=maxR.depto;
+  document.getElementById('tc-min').textContent=getVal(minR,mes).toFixed(3)+' m³';
+  document.getElementById('tc-min-d').textContent=minR.depto;
+  document.getElementById('tc-n').textContent=data.length;
+}
+
+function populateDeptos(){
+  const sel=document.getElementById('selDepto');
+  const cur=sel.value||'B302';
+  sel.innerHTML='';
+  DATA.forEach(r=>{
+    const o=document.createElement('option');
+    o.value=r.depto; o.textContent=r.depto;
+    sel.appendChild(o);
+  });
+  sel.value=cur;
+}
+
+function updateDepto(){
+  const depto=document.getElementById('selDepto').value;
+  const row=DATA.find(r=>r.depto===depto);
+  if(!row) return;
+  document.getElementById('deptoChartTitle').textContent='— '+depto+' (Torre '+row.torre+')';
+  const tbody=document.getElementById('tbodyHistorial');
+  tbody.innerHTML='';
+  LECLABELS.forEach((lbl,i)=>{
+    const lec=row[LECKEYS[i]].toFixed(3);
+    const cons=i>0?row[MONTHS[i-1]]:null;
+    const prevCons=i>1?row[MONTHS[i-2]]:null;
+    let trend='<span class="flat">—</span>';
+    if(cons!==null&&prevCons!==null){
+      if(cons>prevCons+0.01) trend='<span class="up">▲</span>';
+      else if(cons<prevCons-0.01) trend='<span class="dn">▼</span>';
+    }
+    tbody.innerHTML+=`<tr>
+      <td>${lbl}</td>
+      <td class="mono">${lec}</td>
+      <td class="mono">${cons!==null?cons.toFixed(3):'—'}</td>
+      <td>${trend}</td>
+    </tr>`;
+  });
+  const consVals=MONTHS.map(k=>row[k]);
+  const n=consVals.length;
+  const sumX=n*(n-1)/2, sumY=consVals.reduce((a,b)=>a+b,0);
+  const sumXY=consVals.reduce((a,b,i)=>a+i*b,0);
+  const sumX2=5;
+  const slope=(n*sumXY-sumX*sumY)/(n*sumX2-sumX*sumX);
+  const intercept=(sumY-slope*sumX)/n;
+  const trendLine=consVals.map((_,i)=>parseFloat((intercept+slope*i).toFixed(3)));
+  if(deptoChart) deptoChart.destroy();
+  deptoChart=new Chart(document.getElementById('chartDepto'),{
+    data:{labels:MLABELS,datasets:[
+      {type:'bar',label:'Consumo m³',data:consVals,backgroundColor:COLORS[row.torre]+'99',borderColor:COLORS[row.torre],borderWidth:1,borderRadius:6,order:2},
+      {type:'line',label:'Tendencia',data:trendLine,borderColor:'#ff5e6c',borderWidth:2,pointRadius:5,pointBackgroundColor:'#ff5e6c',tension:0,fill:false,order:1,borderDash:[6,3]}
+    ]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'},ticks:{callback:v=>v.toFixed(1)+' m³'}}}}
+  });
+}
+
+function updateRango(){
+  const mn=parseFloat(document.getElementById('rangoMin').value)||0;
+  const mx=parseFloat(document.getElementById('rangoMax').value)||999;
+  const mes=document.getElementById('rangoMes').value;
+  const filtered=DATA.filter(r=>{
+    const v=mes==='total'?r.total:(r[mes]||0);
+    return v>=mn&&v<=mx;
+  }).sort((a,b)=>(mes==='total'?b.total:b[mes]||0)-(mes==='total'?a.total:a[mes]||0));
+  document.getElementById('rangoConteo').textContent=filtered.length+' deptos.';
+  const avg=DATA.reduce((a,r)=>a+(mes==='total'?r.total:(r[mes]||0)),0)/DATA.length;
+  document.getElementById('tbodyRango').innerHTML=filtered.slice(0,50).map(r=>{
+    const v=mes==='total'?r.total:(r[mes]||0);
+    const badge=v<5?'<span class="badge badge-low">Muy bajo</span>':v>70?'<span class="badge badge-high">Alto</span>':'<span class="badge badge-normal">Normal</span>';
+    return `<tr><td class="td-depto">${r.depto}</td><td class="td-torre">Torre ${r.torre}</td><td class="mono">${v.toFixed(2)}</td><td>${badge}</td></tr>`;
+  }).join('');
+  const labels=filtered.slice(0,25).map(r=>r.depto);
+  const vals=filtered.slice(0,25).map(r=>mes==='total'?r.total:(r[mes]||0));
+  const bgs=filtered.slice(0,25).map(r=>COLORS[r.torre]+'cc');
+  const bords=filtered.slice(0,25).map(r=>COLORS[r.torre]);
+  if(rangoChart) rangoChart.destroy();
+  const h=Math.max(300,labels.length*30+80);
+  document.getElementById('chartRango').parentElement.style.height=h+'px';
+  rangoChart=new Chart(document.getElementById('chartRango'),{
+    type:'bar',
+    data:{labels,datasets:[{label:'Consumo m³',data:vals,backgroundColor:bgs,borderColor:bords,borderWidth:1,borderRadius:4}]},
+    options:{indexAxis:'y',responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'}},y:{grid:{color:'rgba(255,255,255,0.05)'}}}}
+  });
+}
+
+function updateTorta(){
+  const mes=document.getElementById('torMes').value;
+  const tA=DATA.filter(x=>x.torre==='A').reduce((a,r)=>a+(mes==='total'?r.total:(r[mes]||0)),0);
+  const tB=DATA.filter(x=>x.torre==='B').reduce((a,r)=>a+(mes==='total'?r.total:(r[mes]||0)),0);
+  const tC=DATA.filter(x=>x.torre==='C').reduce((a,r)=>a+(mes==='total'?r.total:(r[mes]||0)),0);
+  const tot=tA+tB+tC;
+  document.getElementById('torLegend').innerHTML=`
+    <div class="leg-item"><div class="leg-dot" style="background:#4a9eff"></div>Torre A — ${tA.toFixed(0)} m³ (${(tA/tot*100).toFixed(1)}%)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#2dd4a0"></div>Torre B — ${tB.toFixed(0)} m³ (${(tB/tot*100).toFixed(1)}%)</div>
+    <div class="leg-item"><div class="leg-dot" style="background:#f5a623"></div>Torre C — ${tC.toFixed(0)} m³ (${(tC/tot*100).toFixed(1)}%)</div>`;
+  if(tortaChart) tortaChart.destroy();
+  tortaChart=new Chart(document.getElementById('chartTorta'),{
+    type:'doughnut',
+    data:{labels:['Torre A','Torre B','Torre C'],datasets:[{data:[tA.toFixed(1),tB.toFixed(1),tC.toFixed(1)],backgroundColor:['#4a9eff','#2dd4a0','#f5a623'],borderWidth:0,hoverOffset:8}]},
+    options:{responsive:true,maintainAspectRatio:false,cutout:'65%',plugins:{legend:{display:false}}}
+  });
+}
+
+function updatePiso(){
+  const torre=document.getElementById('pisoTorre').value;
+  const pisos=[...new Set(DATA.filter(r=>r.torre===torre).map(r=>r.piso))].sort();
+  const avgs=pisos.map(p=>{
+    const rows=DATA.filter(r=>r.torre===torre&&r.piso===p);
+    return +(rows.reduce((a,r)=>a+r.total,0)/rows.length).toFixed(2);
+  });
+  if(pisoChart) pisoChart.destroy();
+  pisoChart=new Chart(document.getElementById('chartPiso'),{
+    type:'bar',
+    data:{labels:pisos.map(p=>'Piso '+p),datasets:[{label:'Prom. m³',data:avgs,backgroundColor:COLORS[torre]+'99',borderColor:COLORS[torre],borderWidth:1,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{x:{ticks:{autoSkip:false},grid:{color:'rgba(255,255,255,0.05)'}},y:{beginAtZero:true,grid:{color:'rgba(255,255,255,0.05)'},ticks:{callback:v=>v.toFixed(0)}}}}
+  });
+}
+
+function updateRankings(){
+  const sorted=[...DATA].sort((a,b)=>b.total-a.total);
+  document.getElementById('topHigh').innerHTML=sorted.slice(0,10).map((r,i)=>`<tr>
+    <td class="rank-num">${i+1}</td>
+    <td class="td-depto">${r.depto}</td>
+    <td class="td-torre">Torre ${r.torre}</td>
+    <td class="mono" style="color:#ff5e6c">${r.total.toFixed(1)}</td>
+  </tr>`).join('');
+  document.getElementById('topLow').innerHTML=[...sorted].reverse().slice(0,10).map((r,i)=>`<tr>
+    <td class="rank-num">${i+1}</td>
+    <td class="td-depto">${r.depto}</td>
+    <td class="td-torre">Torre ${r.torre}</td>
+    <td class="mono" style="color:#2dd4a0">${r.total.toFixed(3)}</td>
+  </tr>`).join('');
+}
+
+function updateAnalisis(){
+  const avg=DATA.reduce((a,r)=>a+r.total,0)/DATA.length;
+  const std=Math.sqrt(DATA.reduce((a,r)=>a+Math.pow(r.total-avg,2),0)/DATA.length);
+  const low=DATA.filter(r=>r.total<5).sort((a,b)=>a.total-b.total);
+  const high=DATA.filter(r=>r.total>avg+1.5*std).sort((a,b)=>b.total-a.total);
+  document.getElementById('analisisLow').innerHTML=`
+    <div class="alert-box alert-low">
+      <div class="alert-title">Consumo muy bajo — posible desocupacion o falla de medidor</div>
+      <div class="alert-body">Se identificaron <b>${low.length} departamentos</b> con consumo acumulado menor a 5 m³ en 3 meses. Esto puede indicar que el departamento está desocupado, que el contómetro presenta falla de lectura, o que existe una desconexión no registrada. Departamentos: ${low.map(r=>`<b>${r.depto}</b> (${r.total.toFixed(3)} m³)`).join(', ')}.</div>
+    </div>`;
+  document.getElementById('analisisHigh').innerHTML=`
+    <div class="alert-box alert-high">
+      <div class="alert-title">Consumo elevado — por encima de 1.5 desviaciones estándar del promedio</div>
+      <div class="alert-body">El promedio del condominio es <b>${avg.toFixed(1)} m³</b> por departamento. El umbral de alerta está en <b>${(avg+1.5*std).toFixed(1)} m³</b>. Los siguientes <b>${high.length} departamentos</b> superan ese umbral: ${high.map(r=>`<b>${r.depto}</b> (${r.total.toFixed(1)} m³)`).join(', ')}. Se recomienda verificar si existen fugas internas, uso comercial no declarado o irregularidades en el medidor.</div>
+    </div>`;
+}
+
+function init(){
+  populateDeptos();
+  updateCards();
+  updateDepto();
+  updateRango();
+  updateTorta();
+  updatePiso();
+  updateRankings();
+  updateAnalisis();
+  document.getElementById('filtroTorre').addEventListener('change', updateCards);
+  document.getElementById('filtroMes').addEventListener('change', updateCards);
+  document.getElementById('selDepto').addEventListener('change', updateDepto);
+  document.getElementById('rangoMin').addEventListener('input', updateRango);
+  document.getElementById('rangoMax').addEventListener('input', updateRango);
+  document.getElementById('rangoMes').addEventListener('change', updateRango);
+  document.getElementById('torMes').addEventListener('change', updateTorta);
+  document.getElementById('pisoTorre').addEventListener('change', updatePiso);
+}
+init();
+</script>
+</body>
+</html>
